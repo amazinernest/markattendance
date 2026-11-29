@@ -765,19 +765,27 @@ def session_mark_attendance(request, session_id):
     course.expected_population = course.enrolments.count()
     course.save(update_fields=['expected_population', 'updated_at'])
 
-    # 2. Create or update AttendanceRecord
-    record, r_created = AttendanceRecord.objects.update_or_create(
-        session=session,
-        matric_number=matric,
-        defaults={
-            'student_name': student.name or resolved_name,
-            'status': AttendanceRecord.Status.PRESENT,
-            'checkin_method': AttendanceRecord.CheckinMethod.LECTURER_MANUAL,
-            'location_address': session.location_name or 'Classroom Roll-Call (Lecturer Manual)',
-            'is_geofence_verified': True,
-            'geofence_status': 'NOT_REQUIRED',
-        }
-    )
+    # 2. Create or update AttendanceRecord (case-insensitive match to prevent IntegrityError)
+    record = AttendanceRecord.objects.filter(session=session, matric_number__iexact=matric).first()
+    if record:
+        record.student_name = student.name or resolved_name
+        record.status = AttendanceRecord.Status.PRESENT
+        record.checkin_method = AttendanceRecord.CheckinMethod.LECTURER_MANUAL
+        record.location_address = session.location_name or 'Classroom Roll-Call (Lecturer Manual)'
+        record.is_geofence_verified = True
+        record.geofence_status = 'NOT_REQUIRED'
+        record.save()
+    else:
+        record = AttendanceRecord.objects.create(
+            session=session,
+            matric_number=matric,
+            student_name=student.name or resolved_name,
+            status=AttendanceRecord.Status.PRESENT,
+            checkin_method=AttendanceRecord.CheckinMethod.LECTURER_MANUAL,
+            location_address=session.location_name or 'Classroom Roll-Call (Lecturer Manual)',
+            is_geofence_verified=True,
+            geofence_status='NOT_REQUIRED',
+        )
 
     msg = f"Marked {student.name or resolved_name} ({matric}) as PRESENT."
     if request.headers.get('x-requested-with') == 'XMLHttpRequest' or 'application/json' in request.headers.get('Accept', ''):

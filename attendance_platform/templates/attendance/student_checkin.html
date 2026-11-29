@@ -450,6 +450,7 @@
         }
 
         function showFallback() {
+            document.getElementById('student_name').value = '';
             document.getElementById('identityCard').style.display = 'none';
             document.getElementById('fallbackNameBox').style.display = 'block';
             const btn = document.getElementById('submitBtn');
@@ -458,6 +459,9 @@
         }
 
         function hideIdentity() {
+            document.getElementById('student_name').value = '';
+            const fb = document.getElementById('fallback_name');
+            if (fb) fb.value = '';
             document.getElementById('lookupSpinner').style.display = 'none';
             document.getElementById('identityCard').style.display = 'none';
             document.getElementById('fallbackNameBox').style.display = 'none';
@@ -558,7 +562,7 @@
                         if (accuracy <= 0.05) {
                             isMock = true; // Synthetic coordinate injection
                         }
-                        if (pos.timestamp && Math.abs(Date.now() - pos.timestamp) > 35000) {
+                        if (pos.timestamp && Math.abs(Date.now() - pos.timestamp) > 120000) {
                             isMock = true; // Replayed stale location
                         }
 

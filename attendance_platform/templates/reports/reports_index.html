@@ -68,9 +68,11 @@
             {% endif %}
         </form>
 
+        {% if selected_course %}
         <div class="text-xs text-slate-500">
             Institutional Rule: <strong class="text-slate-800">{{ selected_course.attendance_threshold }}% Minimum Required</strong>
         </div>
+        {% endif %}
     </div>
 
     {% if selected_course and stats %}

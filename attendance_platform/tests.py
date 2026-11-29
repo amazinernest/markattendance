@@ -412,3 +412,41 @@ class ComprehensiveSystemTests(TestCase):
         self.course.refresh_from_db()
         self.assertNotIn('Software Engineering', self.course.all_departments)
         self.assertFalse(CourseEnrolment.objects.filter(id=enr_se.id).exists())
+
+    def test_security_and_edge_cases(self):
+        # 1. Academics views require authentication
+        resp = self.client.get(reverse('academics:session_list'))
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn('/accounts/login/', resp.url)
+
+        # 2. Login rejects external open-redirect URLs
+        login_url = reverse('accounts:login')
+        resp = self.client.post(f"{login_url}?next=https://evil.example.com", {
+            'email': 'lecturer@feduni.edu.ng',
+            'password': 'testpassword123',
+        })
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(resp.url, '/')
+
+        # 3. Case-insensitive AttendanceRecord update in session_mark_attendance
+        AttendanceRecord.objects.create(
+            session=self.session,
+            matric_number='csc/2024/001',
+            student_name='Old Name',
+            status=AttendanceRecord.Status.LATE,
+        )
+        mark_url = reverse('attendance:session_mark_attendance', kwargs={'session_id': self.session.id})
+        resp = self.client.post(mark_url, {
+            'matric_number': 'CSC/2024/001',
+            'status': 'PRESENT',
+        }, headers={'x-requested-with': 'XMLHttpRequest'})
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(AttendanceRecord.objects.filter(session=self.session, matric_number__iexact='CSC/2024/001').count(), 1)
+        rec = AttendanceRecord.objects.get(session=self.session, matric_number__iexact='CSC/2024/001')
+        self.assertEqual(rec.status, AttendanceRecord.Status.PRESENT)
+
+        # 4. Dashboard calculates real avg_attendance instead of hardcoded value
+        resp = self.client.get(reverse('frontend:dashboard'))
+        self.assertEqual(resp.status_code, 200)
+        self.assertIn('avg_attendance', resp.context)
+        self.assertEqual(resp.context['avg_attendance'], 100.0)

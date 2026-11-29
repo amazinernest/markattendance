@@ -18,7 +18,7 @@ def compute_course_attendance_stats(course, department_filter=None):
     enrolments = course.enrolments.select_related('student').all()
 
     if department_filter and department_filter != 'ALL':
-        enrolments = enrolments.filter(department=department_filter)
+        enrolments = enrolments.filter(department__iexact=department_filter)
 
     # Get all attendance records for this course mapped by matric number
     course_session_ids = course.attendance_sessions.values_list('id', flat=True)
@@ -80,7 +80,7 @@ def compute_course_attendance_stats(course, department_filter=None):
         enrolled_matrics = {e.student.matric_number.upper().strip() for e in enrolments}
         unregistered_matrics = set(attendance_map.keys()) - enrolled_matrics
         for u_matric in unregistered_matrics:
-            rec = records.filter(matric_number=u_matric).order_by('-checked_in_at').first()
+            rec = records.filter(matric_number__iexact=u_matric).order_by('-checked_in_at').first()
             if not rec:
                 continue
             name = rec.student_name or u_matric
@@ -368,7 +368,7 @@ def compute_session_attendance_data(session, department_filter=None):
     course = session.course
     enrolments = course.enrolments.select_related('student').all()
     if department_filter and department_filter != 'ALL':
-        enrolments = enrolments.filter(department=department_filter)
+        enrolments = enrolments.filter(department__iexact=department_filter)
 
     records = session.records.all()
     records_by_matric = {r.matric_number.upper().strip(): r for r in records}

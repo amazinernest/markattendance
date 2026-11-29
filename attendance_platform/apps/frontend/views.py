@@ -39,7 +39,15 @@ def dashboard(request):
 
     total_courses = courses.count()
     total_students = sum(c.expected_population for c in courses)
-    avg_attendance = 88.4  # benchmark percentage
+
+    # Calculate actual average attendance rate across active courses' sessions
+    rates = []
+    for c in courses:
+        pop = c.enrolled_count or c.expected_population
+        if pop > 0:
+            for sess in c.attendance_sessions.all():
+                rates.append(min((sess.records.count() / pop) * 100.0, 100.0))
+    avg_attendance = round(sum(rates) / len(rates), 1) if rates else 0.0
 
     context = {
         'courses': courses,

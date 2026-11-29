@@ -2,6 +2,7 @@ from django.shortcuts import render, redirect
 from django.http import HttpResponse
 from django.contrib.auth import login, logout, get_user_model
 from django.contrib import messages
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
 from django.views.decorators.csrf import csrf_protect
 from .forms import LoginForm, LecturerRegistrationForm
@@ -42,7 +43,11 @@ def register_view(request):
 @never_cache
 @csrf_protect
 def login_view(request):
-    redirect_to = request.POST.get('next') or request.GET.get('next') or '/'
+    raw_next = request.POST.get('next') or request.GET.get('next') or '/'
+    if url_has_allowed_host_and_scheme(raw_next, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
+        redirect_to = raw_next
+    else:
+        redirect_to = '/'
     # If already logged in, redirect to dashboard/home
     if request.user.is_authenticated:
         return redirect(redirect_to)

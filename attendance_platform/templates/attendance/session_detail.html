@@ -284,14 +284,14 @@
                         </div>
                     </div>
                     <div class="text-right">
-                        <span class="text-2xl font-bold text-slate-900 tabular-nums">{{ attendance_rate }}%</span>
+                        <span id="attendanceRateText" class="text-2xl font-bold text-slate-900 tabular-nums">{{ attendance_rate }}%</span>
                         <div class="text-[11px] text-slate-400">Class Pace</div>
                     </div>
                 </div>
 
                 <!-- Clean Progress Bar -->
                 <div class="w-full bg-slate-100 rounded-full h-2 overflow-hidden">
-                    <div class="bg-slate-900 h-2 rounded-full transition-all duration-500" style="width: {{ attendance_rate }}%;"></div>
+                    <div id="attendanceProgressBar" class="bg-slate-900 h-2 rounded-full transition-all duration-500" style="width: {{ attendance_rate }}%;"></div>
                 </div>
 
                 <div class="flex items-center justify-between text-xs text-slate-500 pt-0.5">
@@ -651,6 +651,12 @@ function setStudentAttendance(matric, status, name, department) {
                 const countElem = document.getElementById('attendeeCount');
                 if (countElem) countElem.innerText = data.total_present;
             }
+            if (data.attendance_rate !== undefined) {
+                const rateElem = document.getElementById('attendanceRateText');
+                if (rateElem) rateElem.innerText = data.attendance_rate + '%';
+                const barElem = document.getElementById('attendanceProgressBar');
+                if (barElem) barElem.style.width = data.attendance_rate + '%';
+            }
 
             // Show friendly transient banner
             if (notice) {
@@ -837,7 +843,9 @@ function acquireAndLockVenue() {
 setInterval(function() {
     const active = document.activeElement;
     const isTyping = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT');
-    if (!isTyping) {
+    const searchVal = (document.getElementById('matricSearchInput')?.value || '').trim();
+    const hasOpenDetails = document.querySelector('details[open]') !== null;
+    if (!isTyping && !searchVal && !hasOpenDetails) {
         location.reload();
     }
 }, 12000);
