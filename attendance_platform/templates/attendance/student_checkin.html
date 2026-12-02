@@ -385,6 +385,14 @@
                         >
                     </div>
 
+                    <!-- Inline Error Card (Replaces jarring browser alerts) -->
+                    <div id="clientAlertBox" style="display: none; background: #fef2f2; border: 1px solid #fecaca; color: #b91c1c; padding: 11px 12px; border-radius: 10px; font-size: 12px; margin-bottom: 12px; font-weight: 500; line-height: 1.45;">
+                        <div id="clientAlertText"></div>
+                        <button type="button" id="retryGpsBtn" onclick="retryGpsCheck()" style="display: none; margin-top: 8px; padding: 5px 10px; background: #ffffff; border: 1px solid #fca5a5; color: #991b1b; border-radius: 7px; font-size: 11px; font-weight: 700; cursor: pointer;">
+                            ↻ Retry GPS Location
+                        </button>
+                    </div>
+
                     <button type="submit" class="btn-submit" id="submitBtn">
                         Confirm Attendance
                     </button>
@@ -504,16 +512,40 @@
             return fp;
         }
 
+        function showClientError(msg, showRetryGps) {
+            const box = document.getElementById('clientAlertBox');
+            const textEl = document.getElementById('clientAlertText');
+            const retryBtn = document.getElementById('retryGpsBtn');
+            if (box && textEl) {
+                textEl.innerText = msg;
+                box.style.display = 'block';
+                if (retryBtn) retryBtn.style.display = showRetryGps ? 'inline-block' : 'none';
+            } else {
+                alert(msg);
+            }
+        }
+
+        function hideClientError() {
+            const box = document.getElementById('clientAlertBox');
+            if (box) box.style.display = 'none';
+        }
+
+        function retryGpsCheck() {
+            hideClientError();
+            acquireInitialGps();
+        }
+
         function handleSubmit(e) {
             if (isSubmitting) return true;
             if (e) e.preventDefault();
+            hideClientError();
 
             const form = document.getElementById('checkinForm');
             const btn = document.getElementById('submitBtn');
             const matric = document.getElementById('matric_number').value.trim();
 
             if (!matric) {
-                alert('Please enter your Matric Number.');
+                showClientError('Please enter your Matric Number.');
                 return false;
             }
 
@@ -525,7 +557,7 @@
                 const fallbackVal = fallbackInput ? fallbackInput.value.trim() : '';
                 const hiddenName = document.getElementById('student_name').value.trim();
                 if (!fallbackVal && !hiddenName) {
-                    alert('Please enter your Full Name to complete your registration.');
+                    showClientError('Please enter your Full Name to complete your registration.');
                     if (fallbackInput) fallbackInput.focus();
                     return false;
                 }
@@ -541,7 +573,7 @@
 
             if (GEOFENCE_ACTIVE) {
                 if (!navigator.geolocation) {
-                    alert('Geolocation is not supported by this browser. Please use Chrome, Safari, or a modern mobile browser.');
+                    showClientError('Geolocation is not supported by this browser. Please use Chrome, Safari, or a modern mobile browser.');
                     btn.disabled = false;
                     btn.innerText = 'Confirm Attendance';
                     return false;
@@ -580,7 +612,7 @@
 
                             if (distance > allowedLimit) {
                                 const distText = distRounded > 1000 ? (distRounded/1000).toFixed(1) + 'km' : distRounded + 'm';
-                                alert('❌ Attendance Blocked (Out of Range):\n\nYou are approximately ' + distText + ' away from the classroom (Allowed: ' + VENUE_RADIUS + 'm).\n\nPhysical presence inside the lecture hall is mandatory. Remote proxy check-ins are strictly rejected.');
+                                showClientError('Attendance Blocked (Out of Range): You are approximately ' + distText + ' away from the classroom (Allowed: ' + VENUE_RADIUS + 'm). Physical presence inside the lecture hall is required.', true);
                                 btn.disabled = false;
                                 btn.innerText = 'Confirm Attendance';
                                 return false;
@@ -594,13 +626,13 @@
                     function(err) {
                         let msg = 'Classroom GPS verification is required to confirm attendance.';
                         if (err.code === 1) {
-                            msg = '⚠️ Location Permission Denied: You must grant Location Permission to confirm attendance. Please enable Location in your phone settings and tap Allow.';
+                            msg = 'Location Permission Denied: Please allow Location access in your browser/phone settings and tap Retry GPS.';
                         } else if (err.code === 2) {
-                            msg = '⚠️ Position Unavailable: Unable to detect GPS satellite lock. Please move away from thick walls or turn on Wi-Fi/Bluetooth scanning to improve GPS accuracy.';
+                            msg = 'Position Unavailable: Move closer to a window or enable Wi-Fi scanning to improve GPS lock, then tap Retry GPS.';
                         } else if (err.code === 3) {
-                            msg = '⚠️ Location Request Timed Out. Please retry in an area with good reception.';
+                            msg = 'Location Request Timed Out. Please tap Retry GPS in an area with better reception.';
                         }
-                        alert(msg);
+                        showClientError(msg, true);
                         btn.disabled = false;
                         btn.innerText = 'Confirm Attendance';
                     },
@@ -615,7 +647,7 @@
             }
         }
 
-        window.addEventListener('DOMContentLoaded', () => {
+        function acquireInitialGps() {
             const pill = document.getElementById('geoPill');
             const text = document.getElementById('geoText');
             const dot = document.getElementById('geoDot');
@@ -705,7 +737,9 @@
             if (initialMatric) {
                 triggerLookup(initialMatric);
             }
-        });
+        }
+
+        window.addEventListener('DOMContentLoaded', acquireInitialGps);
     </script>
 </body>
 </html>

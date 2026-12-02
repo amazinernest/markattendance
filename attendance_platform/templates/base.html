@@ -291,18 +291,34 @@
             </header>
         {% endif %}
 
-        <!-- Global Flash Messages -->
+        <!-- Global Floating Toast Notifications -->
         {% if messages %}
-        <div class="no-print max-w-6xl mx-auto px-4 sm:px-6 mt-4 w-full">
+        <div id="toastContainer" class="no-print fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full px-4 sm:px-0 pointer-events-none">
             {% for message in messages %}
-            <div class="flex items-center p-3 mb-2 text-xs font-medium rounded-md border {% if message.tags == 'success' %}bg-emerald-50 text-emerald-800 border-emerald-200{% elif message.tags == 'error' %}bg-rose-50 text-rose-800 border-rose-200{% else %}bg-slate-50 text-slate-800 border-slate-200{% endif %}" role="alert">
-                <svg class="w-4 h-4 mr-2 shrink-0 opacity-80" fill="currentColor" viewBox="0 0 20 20">
-                    <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0118 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"></path>
-                </svg>
-                <span>{{ message }}</span>
+            <div class="toast-item pointer-events-auto flex items-start justify-between gap-2.5 p-3.5 text-xs font-medium rounded-xl border shadow-lg backdrop-blur-sm transition-all duration-300 {% if 'success' in message.tags %}bg-emerald-50/95 text-emerald-900 border-emerald-200{% elif 'error' in message.tags %}bg-rose-50/95 text-rose-900 border-rose-200{% elif 'warning' in message.tags %}bg-amber-50/95 text-amber-900 border-amber-200{% else %}bg-white/95 text-slate-800 border-slate-200{% endif %}" role="alert">
+                <div class="flex items-start space-x-2">
+                    <svg class="w-4 h-4 shrink-0 mt-0.5 {% if 'success' in message.tags %}text-emerald-600{% elif 'error' in message.tags %}text-rose-600{% elif 'warning' in message.tags %}text-amber-600{% else %}text-slate-500{% endif %}" fill="currentColor" viewBox="0 0 20 20">
+                        <path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0118 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clip-rule="evenodd"></path>
+                    </svg>
+                    <span class="leading-relaxed">{{ message }}</span>
+                </div>
+                <button type="button" onclick="this.closest('.toast-item').remove()" class="text-slate-400 hover:text-slate-700 p-0.5 shrink-0" aria-label="Dismiss">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"></path>
+                    </svg>
+                </button>
             </div>
             {% endfor %}
         </div>
+        <script>
+        setTimeout(() => {
+            document.querySelectorAll('#toastContainer .toast-item').forEach(el => {
+                el.style.opacity = '0';
+                el.style.transform = 'translateY(-8px)';
+                setTimeout(() => el.remove(), 300);
+            });
+        }, 5500);
+        </script>
         {% endif %}
 
         <!-- Universal Page Content Slot -->

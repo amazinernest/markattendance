@@ -71,6 +71,44 @@ def session_detail(request, session_id):
 
 
 @login_required
+@never_cache
+def session_live_feed(request, session_id):
+    """Lightweight JSON feed for polling live attendance updates without reloading the page."""
+    session = get_object_or_404(AttendanceSession, pk=session_id)
+    records = session.records.order_by('-checked_in_at')
+    expected = session.course.expected_population or 1
+    total_present = records.count()
+    attendance_rate = min(round((total_present / expected) * 100, 1) if expected else 0.0, 100.0)
+
+    items = []
+    for r in records[:100]:
+        items.append({
+            'student_name': r.student_name,
+            'matric_number': r.matric_number,
+            'student_email': r.student_email or '',
+            'has_location': r.has_location,
+            'location_display': r.location_display,
+            'google_maps_url': r.google_maps_url,
+            'accuracy_meters': round(r.accuracy_meters) if r.accuracy_meters else None,
+            'distance': round(r.distance_from_venue_meters) if r.distance_from_venue_meters is not None else None,
+            'location_address': r.location_address or '',
+            'time': r.checked_in_at.strftime('%I:%M:%S %p').lstrip('0'),
+            'checkin_method': r.checkin_method,
+            'has_device_fp': bool(r.device_fingerprint),
+            'status_display': r.get_status_display(),
+        })
+
+    return JsonResponse({
+        'success': True,
+        'is_active': session.is_active,
+        'total_present': total_present,
+        'expected_population': session.course.expected_population,
+        'attendance_rate': attendance_rate,
+        'records': items,
+    })
+
+
+@login_required
 def session_print(request, session_id):
     """Clean, high-resolution printable classroom poster view for the class QR code."""
     session = get_object_or_404(AttendanceSession, pk=session_id)

@@ -13,6 +13,7 @@ urlpatterns = [
     path('session/<uuid:session_id>/manual-checkin/', views.manual_checkin, name='manual_checkin'),
     path('session/<uuid:session_id>/student-search/', views.session_student_search, name='session_student_search'),
     path('session/<uuid:session_id>/mark-attendance/', views.session_mark_attendance, name='session_mark_attendance'),
+    path('session/<uuid:session_id>/live-feed/', views.session_live_feed, name='session_live_feed'),
     path('session/<uuid:session_id>/qr/', views.session_qr_image, name='session_qr_image'),
     path('check-in/<uuid:token>/', views.student_checkin, name='student_checkin'),
     path('check-in/<uuid:token>/lookup/', views.student_lookup, name='student_lookup'),

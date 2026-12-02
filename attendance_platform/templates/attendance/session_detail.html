@@ -116,12 +116,18 @@
                     <img id="qrCodeImg" src="data:image/png;base64,{{ qr_code_b64 }}" alt="Attendance QR Code" class="w-60 h-60 sm:w-64 sm:h-64 mx-auto rounded">
                 </div>
 
-                <div class="pt-0.5">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
+                    <button type="button" onclick="openQrProjector()" class="w-full py-2 px-3 rounded-lg bg-[#84cc16] hover:bg-[#65a30d] text-slate-950 font-bold text-xs transition flex items-center justify-center space-x-1.5 shadow-subtle">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"></path>
+                        </svg>
+                        <span>Fullscreen QR</span>
+                    </button>
                     <a href="{% url 'attendance:session_print' session.id %}" target="_blank" class="w-full py-2 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-semibold text-xs transition flex items-center justify-center space-x-1.5 shadow-subtle">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path>
                         </svg>
-                        <span>Print Classroom QR Poster (A4 / PDF) &rarr;</span>
+                        <span>Print Poster</span>
                     </a>
                 </div>
 
@@ -296,7 +302,7 @@
 
                 <div class="flex items-center justify-between text-xs text-slate-500 pt-0.5">
                     <span>Required Threshold: <strong class="text-slate-800">{{ course.attendance_threshold }}%</strong></span>
-                    <button type="button" onclick="location.reload()" class="text-blue-600 hover:underline font-semibold inline-flex items-center text-xs">
+                    <button type="button" onclick="refreshLiveFeed(true)" class="text-blue-600 hover:underline font-semibold inline-flex items-center text-xs">
                         &circlearrowright; Refresh Feed
                     </button>
                 </div>
@@ -391,7 +397,7 @@
             <div class="bg-white rounded-xl border border-slate-200 shadow-card overflow-hidden">
                 <div class="p-3.5 border-b border-slate-200 bg-slate-50/50 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                     <div>
-                        <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Verified Attendees Log ({{ records.count }})</h3>
+                        <h3 class="text-xs font-bold text-slate-800 uppercase tracking-wider">Verified Attendees Log (<span id="attendeesTableCount">{{ records.count }}</span>)</h3>
                         <p class="text-[11px] text-slate-500">Live stream of verified students present in this class</p>
                     </div>
                     <div class="flex items-center gap-2">
@@ -486,6 +492,36 @@
                 </div>
             </div>
         </div>
+    </div>
+</div>
+
+<!-- Fullscreen Projector QR Modal -->
+<div id="qrProjectorModal" class="fixed inset-0 z-50 hidden bg-slate-950/95 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-white">
+    <button type="button" onclick="closeQrProjector()" class="absolute top-5 right-5 px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 transition flex items-center space-x-1.5">
+        <span>Close (Esc)</span>
+        <span>&times;</span>
+    </button>
+    <div class="max-w-lg w-full text-center space-y-5">
+        <div class="space-y-1.5">
+            <span class="inline-block px-3 py-1 rounded-lg text-xs font-bold font-mono bg-[#84cc16]/20 text-[#bef264] border border-[#84cc16]/30">
+                {{ course.code }} &bull; {{ session.title }}
+            </span>
+            <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight text-white">{{ course.title }}</h2>
+            {% if session.topic %}
+                <p class="text-xs text-slate-300">Topic: {{ session.topic }}</p>
+            {% endif %}
+        </div>
+        <div class="bg-white p-5 rounded-3xl inline-block shadow-2xl border-4 border-[#84cc16]/40">
+            <img id="projectorQrImg" src="data:image/png;base64,{{ qr_code_b64 }}" alt="Fullscreen Attendance QR" class="w-72 h-72 sm:w-80 sm:h-80 mx-auto rounded-lg">
+        </div>
+        <div class="flex items-center justify-center space-x-4 text-xs">
+            <div class="px-4 py-2 rounded-xl bg-slate-900 border border-slate-800">
+                <span class="text-slate-400 mr-1.5">Verified Present:</span>
+                <strong id="projectorAttendeeCount" class="text-lg font-extrabold text-[#a3e635] tabular-nums">{{ records.count }}</strong>
+                <span class="text-slate-500">/ {{ course.expected_population }}</span>
+            </div>
+        </div>
+        <p class="text-xs text-slate-400">Scan with your phone camera to mark attendance</p>
     </div>
 </div>
 
@@ -711,7 +747,10 @@ function updateQrAndLink(baseUrl) {
     document.getElementById('checkinUrlInput').value = checkinUrl;
     
     const qrImg = document.getElementById('qrCodeImg');
-    qrImg.src = '/attendance/session/' + sessionId + '/qr/?url=' + encodeURIComponent(checkinUrl);
+    const qrSrc = '/attendance/session/' + sessionId + '/qr/?url=' + encodeURIComponent(checkinUrl);
+    qrImg.src = qrSrc;
+    const projImg = document.getElementById('projectorQrImg');
+    if (projImg) projImg.src = qrSrc;
     document.getElementById('activeHostLabel').innerText = new URL(checkinUrl).host;
 }
 
@@ -839,16 +878,76 @@ function acquireAndLockVenue() {
     );
 }
 
+function openQrProjector() {
+    const modal = document.getElementById('qrProjectorModal');
+    if (modal) modal.classList.remove('hidden');
+}
+
+function closeQrProjector() {
+    const modal = document.getElementById('qrProjectorModal');
+    if (modal) modal.classList.add('hidden');
+}
+
+document.addEventListener('keydown', function(e) {
+    if (e.key === 'Escape') closeQrProjector();
+});
+
+const liveFeedUrl = "{% url 'attendance:session_live_feed' session.id %}";
+
+function refreshLiveFeed(manual) {
+    fetch(liveFeedUrl, {
+        headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (!data.success) return;
+        const countEl = document.getElementById('attendeeCount');
+        if (countEl) countEl.innerText = data.total_present;
+        const projCountEl = document.getElementById('projectorAttendeeCount');
+        if (projCountEl) projCountEl.innerText = data.total_present;
+        const tableCountEl = document.getElementById('attendeesTableCount');
+        if (tableCountEl) tableCountEl.innerText = data.total_present;
+        const rateEl = document.getElementById('attendanceRateText');
+        if (rateEl) rateEl.innerText = data.attendance_rate + '%';
+        const barEl = document.getElementById('attendanceProgressBar');
+        if (barEl) barEl.style.width = data.attendance_rate + '%';
+
+        const tbody = document.querySelector('#liveAttendeesTable tbody');
+        if (tbody && Array.isArray(data.records)) {
+            if (data.records.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" class="px-4 py-10 text-center text-slate-400 text-xs">Waiting for student check-ins. Students scanning the QR code or link will appear here instantly.</td></tr>';
+            } else {
+                const searchQuery = (document.getElementById('liveAttendeeSearch')?.value || '').toLowerCase();
+                tbody.innerHTML = data.records.map(r => {
+                    const locHtml = r.has_location
+                        ? `<div class="flex flex-col"><a href="${escapeHtml(r.google_maps_url)}" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:underline font-medium">${escapeHtml(r.location_display)}</a><div class="flex items-center gap-1.5 mt-0.5">${r.accuracy_meters ? `<span class="text-[10px] text-slate-400">&plusmn;${r.accuracy_meters}m</span>` : ''}${r.distance !== null ? `<span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">📍 ${r.distance}m from venue</span>` : ''}</div></div>`
+                        : (r.location_address ? `<span class="text-xs text-slate-700">${escapeHtml(r.location_address)}</span>` : '<span class="text-slate-400">No GPS</span>');
+
+                    const methodLabel = r.checkin_method === 'LECTURER_MANUAL'
+                        ? '<span class="text-indigo-600 font-medium">Roll-Call</span>'
+                        : (r.checkin_method === 'PEER_SHARED' ? '<span class="text-amber-600 font-medium">Classmate Device</span>' : '<span class="text-slate-600">QR Scan</span>');
+
+                    const rowText = (r.student_name + ' ' + r.matric_number).toLowerCase();
+                    const hiddenStyle = searchQuery && !rowText.includes(searchQuery) ? 'style="display:none;"' : '';
+
+                    return `<tr class="hover:bg-slate-50/70 transition" ${hiddenStyle}>
+                        <td class="px-4 py-2.5 whitespace-nowrap"><div class="font-medium text-slate-900">${escapeHtml(r.student_name)}</div>${r.student_email ? `<div class="text-[10px] text-slate-400 font-mono">${escapeHtml(r.student_email)}</div>` : ''}</td>
+                        <td class="px-4 py-2.5 whitespace-nowrap font-mono font-medium text-slate-700">${escapeHtml(r.matric_number)}</td>
+                        <td class="px-4 py-2.5 whitespace-nowrap text-xs">${locHtml}</td>
+                        <td class="px-4 py-2.5 whitespace-nowrap text-slate-500"><div>${escapeHtml(r.time)}</div><div class="text-[10px] text-slate-400 flex flex-wrap items-center gap-1 mt-0.5">${methodLabel}${r.has_device_fp ? '<span class="inline-flex items-center px-1.5 py-0.2 rounded bg-slate-100 text-slate-600 font-mono text-[9px] border border-slate-200">📱 Verified Phone</span>' : ''}</div></td>
+                        <td class="px-4 py-2.5 whitespace-nowrap text-right"><span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-50 text-emerald-800 border border-emerald-200">${escapeHtml(r.status_display)}</span></td>
+                    </tr>`;
+                }).join('');
+            }
+        }
+    })
+    .catch(() => {});
+}
+
 {% if session.is_active %}
 setInterval(function() {
-    const active = document.activeElement;
-    const isTyping = active && (active.tagName === 'INPUT' || active.tagName === 'TEXTAREA' || active.tagName === 'SELECT');
-    const searchVal = (document.getElementById('matricSearchInput')?.value || '').trim();
-    const hasOpenDetails = document.querySelector('details[open]') !== null;
-    if (!isTyping && !searchVal && !hasOpenDetails) {
-        location.reload();
-    }
-}, 12000);
+    refreshLiveFeed(false);
+}, 6000);
 {% endif %}
 </script>
 {% endblock %}

@@ -465,3 +465,13 @@ class ComprehensiveSystemTests(TestCase):
         self.assertEqual(resp.status_code, 200)
         self.assertIn('avg_attendance', resp.context)
         self.assertEqual(resp.context['avg_attendance'], 100.0)
+        self.assertIn('active_sessions', resp.context)
+
+        # 5. Live feed JSON endpoint returns records and attendance rate
+        feed_url = reverse('attendance:session_live_feed', kwargs={'session_id': self.session.id})
+        feed_resp = self.client.get(feed_url)
+        self.assertEqual(feed_resp.status_code, 200)
+        feed_data = feed_resp.json()
+        self.assertTrue(feed_data['success'])
+        self.assertEqual(feed_data['total_present'], 1)
+        self.assertEqual(len(feed_data['records']), 1)

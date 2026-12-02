@@ -41,6 +41,44 @@
         </div>
     </div>
 
+    <!-- Active Live Sessions Banner -->
+    {% if active_sessions %}
+    <div class="bg-slate-900 text-white rounded-xl p-4 sm:p-5 border border-slate-800 shadow-card space-y-3">
+        <div class="flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#84cc16] animate-pulse"></span>
+                <h2 class="text-xs font-bold uppercase tracking-wider text-[#bef264]">
+                    Live Attendance Sessions ({{ active_sessions|length }})
+                </h2>
+            </div>
+            <span class="text-[11px] text-slate-400">Currently accepting student check-ins</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+            {% for sess in active_sessions %}
+            <div class="bg-slate-800/80 border border-slate-700/80 rounded-xl p-3 flex items-center justify-between gap-3">
+                <div class="min-w-0">
+                    <div class="flex items-center space-x-2">
+                        <span class="px-2 py-0.5 rounded text-[10px] font-bold font-mono bg-[#84cc16]/20 text-[#bef264] border border-[#84cc16]/30">{{ sess.course.code }}</span>
+                        <span class="text-xs font-bold text-white truncate">{{ sess.title }}</span>
+                    </div>
+                    <div class="text-[11px] text-slate-400 mt-0.5">
+                        {{ sess.records.count }} present &bull; {{ sess.location_name|default:"Main Hall" }}
+                    </div>
+                </div>
+                <div class="flex items-center space-x-1.5 shrink-0">
+                    <a href="{% url 'attendance:session_detail' sess.id %}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-[#84cc16] hover:bg-[#65a30d] text-slate-950 transition">
+                        Monitor &rarr;
+                    </a>
+                    <a href="{% url 'attendance:session_toggle' sess.id %}" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border border-rose-500/30 transition">
+                        End
+                    </a>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
     <!-- Structured Metric Bar (4 Concise KPIs, Clean & Non-decorative) -->
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div class="bg-white p-4 rounded-xl border border-slate-200 shadow-card">
@@ -83,15 +121,16 @@
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {% for course in courses %}
-            <div class="bg-white rounded-xl p-5 border border-slate-200/90 shadow-card flex flex-col justify-between hover:border-slate-300 transition">
+            {% for item in course_cards %}
+            {% with course=item.course %}
+            <div class="bg-white rounded-xl p-5 border border-slate-200/90 shadow-card flex flex-col justify-between hover:border-[#84cc16]/70 hover:shadow-md transition">
                 <div class="space-y-3">
                     <div class="flex items-center justify-between">
                         <span class="px-2.5 py-0.5 rounded text-xs font-bold font-mono bg-[#ecfccb] text-[#365314] border border-[#d9f99d]">
                             {{ course.code }}
                         </span>
                         <span class="text-[11px] font-medium text-slate-500">
-                            {{ course.level|default:"All Levels" }}
+                            {{ item.sessions_count }} lecture{{ item.sessions_count|pluralize }}
                         </span>
                     </div>
 
@@ -104,7 +143,7 @@
                         </p>
                     </div>
 
-                    <div class="py-2.5 border-t border-slate-100 space-y-1.5 text-xs text-slate-600">
+                    <div class="py-2.5 border-t border-slate-100 space-y-2 text-xs text-slate-600">
                         <div class="flex items-center justify-between">
                             <span class="text-slate-400 text-[11px]">Enrolled:</span>
                             <span class="font-medium text-slate-800 tabular-nums">
@@ -118,9 +157,14 @@
                             <span class="text-slate-400 text-[11px]">Schedule:</span>
                             <span class="text-slate-700 truncate max-w-[170px]">{{ course.schedule|default:"Tuesdays 10:00 AM" }}</span>
                         </div>
-                        <div class="flex items-center justify-between">
-                            <span class="text-slate-400 text-[11px]">Exam Threshold:</span>
-                            <span class="font-bold text-[#365314] bg-[#ecfccb] px-1.5 py-0.5 rounded text-[11px]">{{ course.attendance_threshold }}% Minimum</span>
+                        <div>
+                            <div class="flex items-center justify-between text-[11px] mb-1">
+                                <span class="text-slate-400">Avg. Turnout:</span>
+                                <span class="font-bold font-mono {% if item.avg_turnout >= course.attendance_threshold %}text-[#4d7c0f]{% else %}text-slate-700{% endif %}">{{ item.avg_turnout }}%</span>
+                            </div>
+                            <div class="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
+                                <div class="h-1.5 rounded-full transition-all duration-500 {% if item.avg_turnout >= course.attendance_threshold %}bg-[#84cc16]{% elif item.avg_turnout > 0 %}bg-amber-400{% else %}bg-slate-300{% endif %}" style="width: {{ item.avg_turnout }}%;"></div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -138,6 +182,7 @@
                     </a>
                 </div>
             </div>
+            {% endwith %}
             {% empty %}
             <div class="col-span-full bg-white p-8 text-center rounded-xl border border-dashed border-slate-300 space-y-3">
                 <h3 class="text-sm font-semibold text-slate-900">No courses configured yet</h3>

@@ -235,9 +235,14 @@
                             {{ s.attended_count }} / {{ s.total_sessions }}
                         </td>
                         <td class="px-4 py-2.5 text-center tabular-nums">
-                            <span class="font-bold text-xs {% if s.is_eligible %}text-[#4d7c0f]{% else %}text-rose-700{% endif %}">
-                                {{ s.percentage }}%
-                            </span>
+                            <div class="inline-flex flex-col items-center gap-1 min-w-[76px]">
+                                <span class="font-bold text-xs {% if s.is_eligible %}text-[#4d7c0f]{% else %}text-rose-700{% endif %}">
+                                    {{ s.percentage }}%
+                                </span>
+                                <div class="w-full bg-slate-100 rounded-full h-1.5 overflow-hidden">
+                                    <div class="h-1.5 rounded-full {% if s.is_eligible %}bg-[#84cc16]{% elif s.percentage >= 50 %}bg-amber-400{% else %}bg-rose-500{% endif %}" style="width: {{ s.percentage }}%;"></div>
+                                </div>
+                            </div>
                         </td>
                         <td class="px-4 py-2.5 text-center">
                             {% if s.is_eligible %}
