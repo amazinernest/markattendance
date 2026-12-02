@@ -92,7 +92,7 @@ def session_live_feed(request, session_id):
             'accuracy_meters': round(r.accuracy_meters) if r.accuracy_meters else None,
             'distance': round(r.distance_from_venue_meters) if r.distance_from_venue_meters is not None else None,
             'location_address': r.location_address or '',
-            'time': r.checked_in_at.strftime('%I:%M:%S %p').lstrip('0'),
+            'time': timezone.localtime(r.checked_in_at).strftime('%I:%M:%S %p').lstrip('0'),
             'checkin_method': r.checkin_method,
             'has_device_fp': bool(r.device_fingerprint),
             'status_display': r.get_status_display(),

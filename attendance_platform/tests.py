@@ -476,7 +476,9 @@ class ComprehensiveSystemTests(TestCase):
         self.assertEqual(feed_data['total_present'], 1)
         self.assertEqual(len(feed_data['records']), 1)
 
-        # 6. Full PDF Report & Session PDF Report include all candidates
+        # 6. Full PDF Report & Session PDF Report include all candidates (even with '&' in names/depts)
+        self.course.title = "Tests, Research & Statistics"
+        self.course.save(update_fields=['title'])
         pdf_url = reverse('reports:export_pdf', kwargs={'course_id': self.course.id})
         pdf_resp = self.client.get(pdf_url)
         self.assertEqual(pdf_resp.status_code, 200)

@@ -707,6 +707,7 @@ def _build_pdf_table_styles(status_col_index, rows_data, is_eligible_key='is_eli
 @login_required
 def export_pdf_report(request, course_id):
     """Generate and download a complete multi-page A4 PDF attendance audit containing ALL candidates."""
+    from xml.sax.saxutils import escape as xml_escape
     from reportlab.lib.pagesizes import A4
     from reportlab.lib import colors
     from reportlab.lib.units import mm
@@ -733,12 +734,12 @@ def export_pdf_report(request, course_id):
     cell_style = ParagraphStyle('CellStyle', parent=styles['Normal'], fontSize=8, leading=10, textColor=colors.HexColor('#0F172A'))
 
     elements = []
-    inst_name = course.institution.name if course.institution else "ClassMarker Academic"
+    inst_name = xml_escape(course.institution.name if course.institution else "ClassMarker Academic")
     elements.append(Paragraph(f"<b>{inst_name}</b>", sub_style))
-    elements.append(Paragraph(f"{course.code}: {course.title}", title_style))
-    dept_label = f"Department: {department_filter}" if department_filter != 'ALL' else "All Participating Departments"
+    elements.append(Paragraph(f"{xml_escape(course.code)}: {xml_escape(course.title)}", title_style))
+    dept_label = f"Department: {xml_escape(department_filter)}" if department_filter != 'ALL' else "All Participating Departments"
     elements.append(Paragraph(
-        f"Full Attendance & Exam Eligibility Audit &bull; {dept_label} &bull; "
+        f"Full Attendance &amp; Exam Eligibility Audit &bull; {dept_label} &bull; "
         f"Total Candidates: <b>{stats['total_students']}</b> &bull; Lectures Held: <b>{stats['total_sessions']}</b> &bull; "
         f"Threshold: <b>{course.attendance_threshold}%</b>",
         sub_style,
@@ -749,9 +750,9 @@ def export_pdf_report(request, course_id):
     for idx, s in enumerate(stats['student_stats'], 1):
         table_data.append([
             str(idx),
-            Paragraph(str(s['matric_number']), cell_style),
-            Paragraph(str(s['name']), cell_style),
-            Paragraph(str(s['department']), cell_style),
+            Paragraph(xml_escape(str(s['matric_number'])), cell_style),
+            Paragraph(xml_escape(str(s['name'])), cell_style),
+            Paragraph(xml_escape(str(s['department'])), cell_style),
             f"{s['attended_count']} / {s['total_sessions']}",
             f"{s['percentage']}%",
             s['status_label'],
@@ -773,6 +774,7 @@ def export_pdf_report(request, course_id):
 @login_required
 def export_session_pdf(request, session_id):
     """Generate and download a complete multi-page A4 PDF report for a single class session with ALL candidates."""
+    from xml.sax.saxutils import escape as xml_escape
     from reportlab.lib.pagesizes import A4
     from reportlab.lib import colors
     from reportlab.lib.units import mm
@@ -800,10 +802,10 @@ def export_session_pdf(request, session_id):
     cell_style = ParagraphStyle('CellStyle', parent=styles['Normal'], fontSize=8, leading=10, textColor=colors.HexColor('#0F172A'))
 
     elements = []
-    inst_name = course.institution.name if course.institution else "ClassMarker Academic"
+    inst_name = xml_escape(course.institution.name if course.institution else "ClassMarker Academic")
     elements.append(Paragraph(f"<b>{inst_name}</b>", sub_style))
-    elements.append(Paragraph(f"{course.code} – {session.title} Attendance Report", title_style))
-    topic_str = f"Topic: {session.topic} &bull; " if session.topic else ""
+    elements.append(Paragraph(f"{xml_escape(course.code)} – {xml_escape(session.title)} Attendance Report", title_style))
+    topic_str = f"Topic: {xml_escape(session.topic)} &bull; " if session.topic else ""
     elements.append(Paragraph(
         f"{topic_str}{session.session_date.strftime('%b %d, %Y')} at {session.start_time.strftime('%I:%M %p')} &bull; "
         f"Present: <b>{stats['present_count']}</b> &bull; Absent: <b>{stats['absent_count']}</b> &bull; "
@@ -818,11 +820,11 @@ def export_session_pdf(request, session_id):
         method_str = s['method'] or "–"
         table_data.append([
             str(idx),
-            Paragraph(str(s['matric_number']), cell_style),
-            Paragraph(str(s['name']), cell_style),
-            Paragraph(str(s['department']), cell_style),
+            Paragraph(xml_escape(str(s['matric_number'])), cell_style),
+            Paragraph(xml_escape(str(s['name'])), cell_style),
+            Paragraph(xml_escape(str(s['department'])), cell_style),
             time_str,
-            Paragraph(str(method_str), cell_style),
+            Paragraph(xml_escape(str(method_str)), cell_style),
             s['status_label'],
         ])
 
