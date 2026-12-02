@@ -108,10 +108,16 @@ def session_toggle(request, session_id):
     session.is_active = not session.is_active
     if not session.is_active:
         session.end_time = timezone.now().time()
-    session.save()
-    
-    state_str = "opened for check-in" if session.is_active else "closed"
-    messages.info(request, f"Attendance session has been {state_str}.")
+    else:
+        session.end_time = None
+    session.save(update_fields=['is_active', 'end_time', 'updated_at'])
+
+    state_str = "re-opened for check-in" if session.is_active else "ended (closed)"
+    messages.info(request, f"Attendance session '{session.title}' has been {state_str}.")
+
+    next_target = request.GET.get('next') or request.POST.get('next')
+    if next_target == 'course':
+        return redirect('courses:course_detail', pk=session.course.pk)
     return redirect('attendance:session_detail', session_id=session.id)
 
 

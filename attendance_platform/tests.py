@@ -326,9 +326,24 @@ class ComprehensiveSystemTests(TestCase):
         self.session.refresh_from_db()
         self.assertFalse(self.session.enable_geofence)
 
-        # 2. Toggle session
+        # 2. Toggle session (including ?next=course redirect back to course_detail)
         toggle_url = reverse('attendance:session_toggle', kwargs={'session_id': self.session.id})
         resp = self.client.get(toggle_url)
+        self.assertEqual(resp.status_code, 302)
+        self.session.refresh_from_db()
+        self.assertFalse(self.session.is_active)
+        self.assertIsNotNone(self.session.end_time)
+
+        # Re-open from course_detail
+        resp = self.client.get(f"{toggle_url}?next=course")
+        self.assertEqual(resp.status_code, 302)
+        self.assertIn(str(self.course.pk), resp.url)
+        self.session.refresh_from_db()
+        self.assertTrue(self.session.is_active)
+        self.assertIsNone(self.session.end_time)
+
+        # End again from course_detail
+        resp = self.client.get(f"{toggle_url}?next=course")
         self.assertEqual(resp.status_code, 302)
         self.session.refresh_from_db()
         self.assertFalse(self.session.is_active)
