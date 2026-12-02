@@ -69,7 +69,36 @@
       }
       @media print {
         .no-print, header, nav, aside, footer { display: none !important; }
-        main { padding: 0 !important; max-width: 100% !important; width: 100% !important; }
+        html, body {
+          height: auto !important;
+          min-height: 0 !important;
+          overflow: visible !important;
+          background: #ffffff !important;
+        }
+        .min-h-screen, .flex, .md\:flex-row, .flex-col, .flex-1 {
+          display: block !important;
+          height: auto !important;
+          min-height: 0 !important;
+          overflow: visible !important;
+        }
+        main {
+          padding: 0 !important;
+          margin: 0 !important;
+          max-width: 100% !important;
+          width: 100% !important;
+          overflow: visible !important;
+        }
+        .overflow-hidden, .overflow-x-auto, .overflow-y-auto, .max-h-96 {
+          overflow: visible !important;
+          max-height: none !important;
+        }
+        table {
+          width: 100% !important;
+          page-break-inside: auto !important;
+          border-collapse: collapse !important;
+        }
+        thead { display: table-header-group !important; }
+        tr { page-break-inside: avoid !important; break-inside: avoid !important; }
       }
     </style>
     {% block extra_head %}{% endblock %}

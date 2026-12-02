@@ -475,3 +475,16 @@ class ComprehensiveSystemTests(TestCase):
         self.assertTrue(feed_data['success'])
         self.assertEqual(feed_data['total_present'], 1)
         self.assertEqual(len(feed_data['records']), 1)
+
+        # 6. Full PDF Report & Session PDF Report include all candidates
+        pdf_url = reverse('reports:export_pdf', kwargs={'course_id': self.course.id})
+        pdf_resp = self.client.get(pdf_url)
+        self.assertEqual(pdf_resp.status_code, 200)
+        self.assertEqual(pdf_resp['Content-Type'], 'application/pdf')
+        self.assertTrue(pdf_resp.content.startswith(b'%PDF-'))
+
+        session_pdf_url = reverse('reports:export_session_pdf', kwargs={'session_id': self.session.id})
+        session_pdf_resp = self.client.get(session_pdf_url)
+        self.assertEqual(session_pdf_resp.status_code, 200)
+        self.assertEqual(session_pdf_resp['Content-Type'], 'application/pdf')
+        self.assertTrue(session_pdf_resp.content.startswith(b'%PDF-'))

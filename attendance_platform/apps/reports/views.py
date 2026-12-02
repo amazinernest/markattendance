@@ -674,3 +674,167 @@ def export_session_csv(request, session_id):
     filename = f"{course.code}_{clean_title}_attendance_report.csv"
     response['Content-Disposition'] = f'attachment; filename="{filename}"'
     return response
+
+
+def _build_pdf_table_styles(status_col_index, rows_data, is_eligible_key='is_eligible'):
+    from reportlab.lib import colors
+    from reportlab.platypus import TableStyle
+    style_cmds = [
+        ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#0F172A')),
+        ('TEXTCOLOR', (0, 0), (-1, 0), colors.white),
+        ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+        ('FONTSIZE', (0, 0), (-1, 0), 8),
+        ('BOTTOMPADDING', (0, 0), (-1, 0), 7),
+        ('TOPPADDING', (0, 0), (-1, 0), 7),
+        ('FONTNAME', (0, 1), (-1, -1), 'Helvetica'),
+        ('FONTSIZE', (0, 1), (-1, -1), 8),
+        ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+        ('GRID', (0, 0), (-1, -1), 0.4, colors.HexColor('#CBD5E1')),
+        ('ROWBACKGROUNDS', (0, 1), (-1, -1), [colors.white, colors.HexColor('#F8FAFC')]),
+        ('TOPPADDING', (0, 1), (-1, -1), 5),
+        ('BOTTOMPADDING', (0, 1), (-1, -1), 5),
+    ]
+    for idx, row in enumerate(rows_data, start=1):
+        if row.get(is_eligible_key):
+            style_cmds.append(('TEXTCOLOR', (status_col_index, idx), (status_col_index, idx), colors.HexColor('#166534')))
+            style_cmds.append(('FONTNAME', (status_col_index, idx), (status_col_index, idx), 'Helvetica-Bold'))
+        else:
+            style_cmds.append(('TEXTCOLOR', (status_col_index, idx), (status_col_index, idx), colors.HexColor('#991B1B')))
+            style_cmds.append(('FONTNAME', (status_col_index, idx), (status_col_index, idx), 'Helvetica-Bold'))
+    return TableStyle(style_cmds)
+
+
+@login_required
+def export_pdf_report(request, course_id):
+    """Generate and download a complete multi-page A4 PDF attendance audit containing ALL candidates."""
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib import colors
+    from reportlab.lib.units import mm
+    from reportlab.platypus import SimpleDocTemplate, Table, Paragraph, Spacer
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+
+    course = get_object_or_404(Course, id=course_id)
+    department_filter = request.GET.get('department', 'ALL')
+    stats = compute_course_attendance_stats(course, department_filter)
+
+    buffer = io.BytesIO()
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=A4,
+        leftMargin=14 * mm,
+        rightMargin=14 * mm,
+        topMargin=14 * mm,
+        bottomMargin=14 * mm,
+        title=f"{course.code} Attendance Audit Report",
+    )
+    styles = getSampleStyleSheet()
+    title_style = ParagraphStyle('TitleStyle', parent=styles['Heading1'], fontSize=14, textColor=colors.HexColor('#0F172A'), spaceAfter=3)
+    sub_style = ParagraphStyle('SubStyle', parent=styles['Normal'], fontSize=9, textColor=colors.HexColor('#475569'), spaceAfter=8)
+    cell_style = ParagraphStyle('CellStyle', parent=styles['Normal'], fontSize=8, leading=10, textColor=colors.HexColor('#0F172A'))
+
+    elements = []
+    inst_name = course.institution.name if course.institution else "ClassMarker Academic"
+    elements.append(Paragraph(f"<b>{inst_name}</b>", sub_style))
+    elements.append(Paragraph(f"{course.code}: {course.title}", title_style))
+    dept_label = f"Department: {department_filter}" if department_filter != 'ALL' else "All Participating Departments"
+    elements.append(Paragraph(
+        f"Full Attendance & Exam Eligibility Audit &bull; {dept_label} &bull; "
+        f"Total Candidates: <b>{stats['total_students']}</b> &bull; Lectures Held: <b>{stats['total_sessions']}</b> &bull; "
+        f"Threshold: <b>{course.attendance_threshold}%</b>",
+        sub_style,
+    ))
+    elements.append(Spacer(1, 4))
+
+    table_data = [["S/N", "Matric Number", "Student Full Name", "Department", "Attended", "Rate", "Exam Status"]]
+    for idx, s in enumerate(stats['student_stats'], 1):
+        table_data.append([
+            str(idx),
+            Paragraph(str(s['matric_number']), cell_style),
+            Paragraph(str(s['name']), cell_style),
+            Paragraph(str(s['department']), cell_style),
+            f"{s['attended_count']} / {s['total_sessions']}",
+            f"{s['percentage']}%",
+            s['status_label'],
+        ])
+
+    col_widths = [11 * mm, 32 * mm, 52 * mm, 36 * mm, 18 * mm, 15 * mm, 24 * mm]
+    table = Table(table_data, colWidths=col_widths, repeatRows=1)
+    table.setStyle(_build_pdf_table_styles(6, stats['student_stats'], is_eligible_key='is_eligible'))
+    elements.append(table)
+
+    doc.build(elements)
+    buffer.seek(0)
+    filename = f"{course.code}_Full_Attendance_Report.pdf"
+    response = HttpResponse(buffer.read(), content_type='application/pdf')
+    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    return response
+
+
+@login_required
+def export_session_pdf(request, session_id):
+    """Generate and download a complete multi-page A4 PDF report for a single class session with ALL candidates."""
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib import colors
+    from reportlab.lib.units import mm
+    from reportlab.platypus import SimpleDocTemplate, Table, Paragraph, Spacer
+    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+
+    session = get_object_or_404(AttendanceSession, id=session_id)
+    course = session.course
+    department_filter = request.GET.get('department', 'ALL')
+    stats = compute_session_attendance_data(session, department_filter)
+
+    buffer = io.BytesIO()
+    doc = SimpleDocTemplate(
+        buffer,
+        pagesize=A4,
+        leftMargin=14 * mm,
+        rightMargin=14 * mm,
+        topMargin=14 * mm,
+        bottomMargin=14 * mm,
+        title=f"{course.code} - {session.title} Report",
+    )
+    styles = getSampleStyleSheet()
+    title_style = ParagraphStyle('TitleStyle', parent=styles['Heading1'], fontSize=14, textColor=colors.HexColor('#0F172A'), spaceAfter=3)
+    sub_style = ParagraphStyle('SubStyle', parent=styles['Normal'], fontSize=9, textColor=colors.HexColor('#475569'), spaceAfter=8)
+    cell_style = ParagraphStyle('CellStyle', parent=styles['Normal'], fontSize=8, leading=10, textColor=colors.HexColor('#0F172A'))
+
+    elements = []
+    inst_name = course.institution.name if course.institution else "ClassMarker Academic"
+    elements.append(Paragraph(f"<b>{inst_name}</b>", sub_style))
+    elements.append(Paragraph(f"{course.code} – {session.title} Attendance Report", title_style))
+    topic_str = f"Topic: {session.topic} &bull; " if session.topic else ""
+    elements.append(Paragraph(
+        f"{topic_str}{session.session_date.strftime('%b %d, %Y')} at {session.start_time.strftime('%I:%M %p')} &bull; "
+        f"Present: <b>{stats['present_count']}</b> &bull; Absent: <b>{stats['absent_count']}</b> &bull; "
+        f"Total Candidates: <b>{len(stats['student_rows'])}</b>",
+        sub_style,
+    ))
+    elements.append(Spacer(1, 4))
+
+    table_data = [["S/N", "Matric Number", "Student Full Name", "Department", "Time", "Method", "Status"]]
+    for idx, s in enumerate(stats['student_rows'], 1):
+        time_str = s['time'].strftime('%I:%M %p').lstrip('0') if s['time'] else "–"
+        method_str = s['method'] or "–"
+        table_data.append([
+            str(idx),
+            Paragraph(str(s['matric_number']), cell_style),
+            Paragraph(str(s['name']), cell_style),
+            Paragraph(str(s['department']), cell_style),
+            time_str,
+            Paragraph(str(method_str), cell_style),
+            s['status_label'],
+        ])
+
+    col_widths = [11 * mm, 32 * mm, 48 * mm, 34 * mm, 18 * mm, 25 * mm, 20 * mm]
+    table = Table(table_data, colWidths=col_widths, repeatRows=1)
+    table.setStyle(_build_pdf_table_styles(6, stats['student_rows'], is_eligible_key='is_present'))
+    elements.append(table)
+
+    doc.build(elements)
+    buffer.seek(0)
+    clean_title = re.sub(r'[^A-Za-z0-9_\-]+', '_', session.title)
+    filename = f"{course.code}_{clean_title}_Full_Report.pdf"
+    response = HttpResponse(buffer.read(), content_type='application/pdf')
+    response['Content-Disposition'] = f'attachment; filename="{filename}"'
+    return response
