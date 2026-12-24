@@ -5,6 +5,12 @@ os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings')
 django.setup()
 
 from datetime import date
+
+ADMIN_PASSWORD = os.environ.get("DEMO_ADMIN_PASSWORD")
+LECTURER_PASSWORD = os.environ.get("DEMO_LECTURER_PASSWORD")
+if not ADMIN_PASSWORD or not LECTURER_PASSWORD:
+    raise SystemExit("Set DEMO_ADMIN_PASSWORD and DEMO_LECTURER_PASSWORD before loading demo data.")
+
 from attendance_platform.apps.accounts.models import CustomUser
 from attendance_platform.apps.institutions.models import Institution
 from attendance_platform.apps.academics.models import AcademicSession, Semester
@@ -32,15 +38,15 @@ def seed():
         }
     )
     if created:
-        user.set_password("admin123")
+        user.set_password(ADMIN_PASSWORD)
         user.save()
-        print(f"Created superuser: {email} / admin123")
+        print(f"Created superuser: {email}")
     else:
-        user.set_password("admin123")
+        user.set_password(ADMIN_PASSWORD)
         user.is_staff = True
         user.is_superuser = True
         user.save()
-        print(f"Updated user: {email} / admin123")
+        print(f"Updated user: {email}")
 
     # 3. Create Lecturer user
     lec_email = "lecturer@attendly.edu"
@@ -55,9 +61,9 @@ def seed():
         }
     )
     if lec_created:
-        lecturer.set_password("lecturer123")
+        lecturer.set_password(LECTURER_PASSWORD)
         lecturer.save()
-        print(f"Created lecturer: {lec_email} / lecturer123")
+        print(f"Created lecturer: {lec_email}")
 
     # 4. Create Academic Session
     session, _ = AcademicSession.objects.get_or_create(
